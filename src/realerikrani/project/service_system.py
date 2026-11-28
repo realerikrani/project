@@ -13,9 +13,10 @@ _ALGORITHM: Final[str] = "RS256"
 
 
 def verify_jwt(token: str, public_key: str) -> None:
-    key = serialization.load_pem_public_key(public_key.encode())
-    if not isinstance(key, rsa.RSAPublicKey):
-        raise PublicKeyInvalidError
+    try:
+        key = serialization.load_pem_public_key(public_key.encode())
+    except ValueError as e:
+        raise PublicKeyInvalidError from e
 
     try:
         jwt.decode(token, key=key, algorithms=[_ALGORITHM], issuer="system")
