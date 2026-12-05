@@ -18,6 +18,9 @@ def verify_jwt(token: str, public_key: str) -> None:
     except ValueError as e:
         raise PublicKeyInvalidError from e
 
+    if not isinstance(key, rsa.RSAPublicKey):
+        raise PublicKeyInvalidError
+
     try:
         jwt.decode(token, key=key, algorithms=[_ALGORITHM], issuer="system")
     except jwt.InvalidTokenError:
