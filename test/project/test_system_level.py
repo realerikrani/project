@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Self
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import jwt
 import pytest
@@ -40,6 +40,10 @@ class KeyCtx:
     auth: dict[str, str] = field(init=False)
     new_key: Key = field(init=False)
     new_auth: dict[str, str] = field(init=False)
+    group_id: UUID = field(init=False)
+    group_project_key: Key = field(init=False)
+    group_page_token: str = field(init=False)
+    group_project_ids: list[str] = field(init=False, default_factory=list)
 
 
 @pytest.fixture(scope="module")
@@ -67,6 +71,23 @@ def key_ctx():
     result.auth = {"Authorization": f"Bearer {key.to_token()}"}
 
     return result
+
+
+@pytest.fixture(scope="module")
+def system_auth():
+    with Path.open(Path("test/demo_keys/private_key6.pem")) as pk:
+        private_key = pk.read()
+
+    token = jwt.encode(
+        payload={
+            "iat": datetime.now(tz=UTC),
+            "exp": datetime.now(tz=UTC) + timedelta(minutes=5),
+            "iss": "system",
+        },
+        key=private_key,
+        algorithm="RS256",
+    )
+    return {"Authorization": f"Bearer {token}"}
 
 
 @pytest.mark.pysteptest
@@ -100,13 +121,152 @@ class TestProjects:
         assert result.status_code == requests.codes.ok
         assert result.json()["project"]["id"] == ctx.key.project_id
 
-    def test_it_deletes_project(self, ctx: KeyCtx):
+    def test_it_adds_projects_to_a_group(
+        self, ctx: KeyCtx, system_auth: dict[str, str]
+    ):
+        # given
+        with (
+            Path.open(Path("test/demo_keys/private_key2.pem")) as pp,
+            Path.open(Path("test/demo_keys/public_key2.pem")) as pk,
+        ):
+            private_key = pp.read()
+            public_key = pk.read()
+        created = requests.post(
+            f"{DOMAIN}/projects", json=dict(name="group project", public_key=public_key)
+        )
+        assert created.status_code == requests.codes.created
+        created_json = created.json()
+        ctx.group_project_key = Key(
+            UUID(created_json["kid"]),
+            UUID(created_json["project"]["id"]),
+            private_key,
+        )
+        ctx.group_id = uuid4()
+
         # when
-        rd = requests.delete(f"{DOMAIN}/projects", headers=ctx.auth)
+        added = [
+            requests.post(
+                f"{DOMAIN}/system/projects/{project_id}/groups/{ctx.group_id}",
+                headers=system_auth,
+            )
+            for project_id in (ctx.key.project_id, ctx.group_project_key.project_id)
+        ]
 
         # then
-        assert rd.status_code == requests.codes.ok
-        assert rd.json()["project"]["id"] == ctx.key.project_id
+        assert [response.status_code for response in added] == [
+            requests.codes.ok,
+            requests.codes.ok,
+        ]
+
+    def test_it_reads_the_first_group_projects_page(
+        self, ctx: KeyCtx, system_auth: dict[str, str]
+    ):
+        # when
+        result = requests.get(
+            f"{DOMAIN}/system/projects?group_id={ctx.group_id}&page_size=1",
+            headers=system_auth,
+        )
+
+        # then
+        assert result.status_code == requests.codes.ok
+        page = result.json()
+        assert len(page["projects"]) == 1
+        assert page["next_page_token"]
+        ctx.group_project_ids = [project["id"] for project in page["projects"]]
+        ctx.group_page_token = page["next_page_token"]
+
+    def test_it_reads_the_last_group_projects_page(
+        self, ctx: KeyCtx, system_auth: dict[str, str]
+    ):
+        # when
+        result = requests.get(
+            f"{DOMAIN}/system/projects?group_id={ctx.group_id}"
+            f"&page_token={ctx.group_page_token}",
+            headers=system_auth,
+        )
+
+        # then
+        assert result.status_code == requests.codes.ok
+        page = result.json()
+        assert len(page["projects"]) == 1
+        assert page["next_page_token"] is None
+        ctx.group_project_ids.extend(project["id"] for project in page["projects"])
+        assert set(ctx.group_project_ids) == {
+            str(ctx.key.project_id),
+            str(ctx.group_project_key.project_id),
+        }
+
+    def test_it_deletes_a_project_from_the_group(
+        self, ctx: KeyCtx, system_auth: dict[str, str]
+    ):
+        # when
+        result = requests.delete(
+            f"{DOMAIN}/system/projects/{ctx.group_project_key.project_id}"
+            f"/groups/{ctx.group_id}",
+            headers=system_auth,
+        )
+
+        # then
+        assert result.status_code == requests.codes.ok
+
+    def test_it_reads_remaining_group_projects(
+        self, ctx: KeyCtx, system_auth: dict[str, str]
+    ):
+        # when
+        result = requests.get(
+            f"{DOMAIN}/system/projects?group_id={ctx.group_id}&page_size=2",
+            headers=system_auth,
+        )
+
+        # then
+        assert result.status_code == requests.codes.ok
+        assert [project["id"] for project in result.json()["projects"]] == [
+            str(ctx.key.project_id)
+        ]
+
+    def test_it_deletes_the_remaining_project_from_the_group(
+        self, ctx: KeyCtx, system_auth: dict[str, str]
+    ):
+        # when
+        result = requests.delete(
+            f"{DOMAIN}/system/projects/{ctx.key.project_id}/groups/{ctx.group_id}",
+            headers=system_auth,
+        )
+
+        # then
+        assert result.status_code == requests.codes.ok
+
+    def test_it_reads_no_projects_from_the_empty_group(
+        self, ctx: KeyCtx, system_auth: dict[str, str]
+    ):
+        # when
+        result = requests.get(
+            f"{DOMAIN}/system/projects?group_id={ctx.group_id}&page_size=2",
+            headers=system_auth,
+        )
+
+        # then
+        assert result.status_code == requests.codes.ok
+        assert result.json()["projects"] == []
+
+    def test_it_deletes_both_projects(self, ctx: KeyCtx):
+        # given
+        auxiliary_id = ctx.group_project_key.project_id
+        auxiliary_auth = {"Authorization": f"Bearer {ctx.group_project_key.to_token()}"}
+        project_id = ctx.key.project_id
+
+        # when
+        auxiliary_result = requests.delete(
+            f"{DOMAIN}/projects",
+            headers=auxiliary_auth,
+        )
+        project_result = requests.delete(f"{DOMAIN}/projects", headers=ctx.auth)
+
+        # then
+        assert auxiliary_result.status_code == requests.codes.ok
+        assert auxiliary_result.json()["project"]["id"] == str(auxiliary_id)
+        assert project_result.status_code == requests.codes.ok
+        assert project_result.json()["project"]["id"] == str(project_id)
 
 
 @pytest.mark.pysteptest
