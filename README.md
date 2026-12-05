@@ -22,15 +22,65 @@ Set the location where the SQLite database `PROJECT_DATABASE_PATH` would be crea
 export PROJECT_DATABASE_PATH=/path/to/your/db.sqlite
 ```
 
-... and call the `register_project` function to set up the endpoints
-and general API error handling.
+## Migrating an existing database from version 1.* to 2.* project app
 
-```py
-from flask import Flask
+The `created_at_us` column was added to the `project` table. This is a
+backward-incompatible database schema change for existing database files:
+`CREATE TABLE IF NOT EXISTS` does not add columns to a table that already
+exists, and the current application expects this column to be present. New,
+empty databases are initialized with the column automatically.
 
-from realerikrani.project import register_project
+Before upgrading an existing database:
 
-if __name__ == "__main__":
-    app = register_project(Flask("your_app_name"))
-    app.run(port=8080, debug=True)
-```
+1. Stop the application so it cannot write to the database during the
+   migration.
+2. Make sure `PROJECT_DATABASE_PATH` points to the database you intend to
+   migrate, then create a backup:
+
+   ```bash
+   sqlite3 "$PROJECT_DATABASE_PATH" ".backup 'project-before-created-at-us.sqlite'"
+   ```
+
+3. Check whether the migration is needed. In the output, look for a row named
+   `created_at_us`:
+
+   ```bash
+   sqlite3 "$PROJECT_DATABASE_PATH" "PRAGMA table_info(project);"
+   ```
+
+   If the column is already present, skip to step 4. Otherwise, run this
+   migration once:
+
+   ```bash
+   sqlite3 -bail "$PROJECT_DATABASE_PATH" <<'SQL'
+   BEGIN IMMEDIATE;
+   ALTER TABLE project ADD COLUMN created_at_us INTEGER NOT NULL DEFAULT 0;
+   UPDATE project
+   SET created_at_us = COALESCE(
+       (
+           SELECT CAST(MIN(created_at) * 1000000 AS INTEGER)
+           FROM public_key
+           WHERE public_key.project_id = project.id
+       ),
+       0
+   );
+   CREATE INDEX IF NOT EXISTS project_page_idx
+   ON project(created_at_us DESC, id DESC);
+   COMMIT;
+   SQL
+   ```
+
+   The earliest retained key timestamp is used as the best available
+   project-creation timestamp. If a project has no retained keys, its
+   `created_at_us` is set to `0`; its original creation time cannot be
+   recovered from the old schema.
+4. Verify that the column exists and that the migration populated values:
+
+   ```bash
+   sqlite3 "$PROJECT_DATABASE_PATH" \
+     "SELECT COUNT(*) AS projects, COUNT(created_at_us) AS projects_with_timestamp FROM project;"
+   ```
+
+   The two counts should match. You can also inspect the migrated values with
+   `SELECT id, name, created_at_us FROM project ORDER BY created_at_us DESC LIMIT 10;`.
+5. Start the application again.
