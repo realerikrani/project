@@ -1,7 +1,7 @@
 from . import bearer_extractor, payload_converter
 from . import repo as project_repo
 from . import service as project_service
-from .app import register_project
+from .app import register_project, register_project_with_trusted_system_endpoints
 from .error import (
     ProjectError,
     ProjectNameError,
@@ -32,4 +32,5 @@ __all__ = [
     "project_repo",
     "project_service",
     "register_project",
+    "register_project_with_trusted_system_endpoints",
 ]

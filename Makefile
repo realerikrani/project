@@ -5,10 +5,9 @@ test:
 
 .PHONY: test-system
 test-system:
-	nohup python3 demo.py -d > demo.log 2>&1 & echo $$! > demo.pid
-	python3 -m pytest -m pysteptest
-	kill $$(cat demo.pid)
-	rm demo.pid ./projects.sqlite
+	nohup python3 demo.py > demo.log 2>&1 & echo $$! > demo.pid
+	for i in $$(seq 1 100); do curl -s http://127.0.0.1:8080/projects >/dev/null && break; sleep 0.1; done
+	PROJECT_DATABASE_PATH=./projects.sqlite python3 -m pytest -m pysteptest; status=$$?; kill $$(cat demo.pid) 2>/dev/null || true; rm -f demo.pid ./projects.sqlite; exit $$status
 
 .PHONY: lint
 lint:

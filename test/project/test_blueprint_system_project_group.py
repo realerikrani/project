@@ -7,8 +7,11 @@ from flask import Flask
 from flask.testing import FlaskClient
 from pytest_mock import MockerFixture
 
-from realerikrani.project import bearer_extractor, service_system
-from realerikrani.project.app import register_project_with_trusted_system_endpoints
+from realerikrani.project import (
+    bearer_extractor,
+    register_project_with_trusted_system_endpoints,
+    service_system,
+)
 from realerikrani.project.blueprint_system import repo
 
 

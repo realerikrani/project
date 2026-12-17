@@ -25,5 +25,6 @@ def test_it_exports_modules():
     assert project_service
 
 
-def test_it_exports_registering_function():
+def test_it_exports_registering_functions():
     assert register_project
+    assert register_project_with_trusted_system_endpoints

@@ -22,6 +22,32 @@ Set the location where the SQLite database `PROJECT_DATABASE_PATH` would be crea
 export PROJECT_DATABASE_PATH=/path/to/your/db.sqlite
 ```
 
+Register the project and public-key endpoints on a Flask application:
+
+```python
+from flask import Flask
+from realerikrani.project import register_project
+
+app = register_project(Flask(__name__))
+```
+
+To also register the trusted system endpoints under `/system`, set
+`CREDENTIALS_DIRECTORY` to a directory containing the `system-key` file and use
+`register_project_with_trusted_system_endpoints`:
+
+```bash
+export CREDENTIALS_DIRECTORY=/path/to/credentials
+```
+
+```python
+from flask import Flask
+from realerikrani.project import register_project_with_trusted_system_endpoints
+
+app = register_project_with_trusted_system_endpoints(Flask(__name__))
+```
+
+Both registration functions are exported by the package's public interface.
+
 ## Migrating an existing database from version 1.* to 2.* project app
 
 The `created_at_us` column was added to the `project` table. This is a
