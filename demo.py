@@ -1,7 +1,10 @@
 import os
+from pathlib import Path
 
 os.environ["PROJECT_DATABASE_PATH"] = "./projects.sqlite"
-os.environ["CREDENTIALS_DIRECTORY"] = "./test/demo_keys"
+os.environ["CREDENTIALS_DIRECTORY"] = str(
+    Path(__file__).resolve().parent / "test" / "demo_keys"
+)
 
 from flask import Flask
 

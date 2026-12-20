@@ -32,12 +32,58 @@ app = register_project(Flask(__name__))
 ```
 
 To also register the trusted system endpoints under `/system`, set
-`CREDENTIALS_DIRECTORY` to a directory containing the `system-key` file and use
-`register_project_with_trusted_system_endpoints`:
+`CREDENTIALS_DIRECTORY` to a directory containing a `system-keyring` JSON file
+and use `register_project_with_trusted_system_endpoints`:
 
 ```bash
 export CREDENTIALS_DIRECTORY=/path/to/credentials
 ```
+
+The keyring is a JSON object mapping key IDs (1-64 letters, digits, `.`, `_`, or
+`-`) to public-key file paths. Absolute paths are supported for production.
+Relative paths are resolved from the directory containing `system-keyring`.
+Trusted-system JWTs must include the matching `kid` header. Missing or unknown
+IDs are rejected; there is no fallback to another key. The keyring and each RSA
+public key are validated at application startup.
+
+```json
+{
+  "trusted-system-2026": "/run/credentials/changelog/trusted-system-2026-public.pem"
+}
+```
+
+Deploy this receiver configuration together with a trusted-system signer that
+includes the key ID in its JWT header. Existing trusted-system tokens without a
+`kid` will stop working after this change.
+
+The local demo uses `test/demo_keys/system-keyring`, which references the
+existing demo public-key PEM file.
+
+## Rotating a trusted-system key
+
+The receiver trusts every public key ID in `system-keyring`; the JWT's `kid`
+selects the key used to verify it. There is no separate active-key flag. The
+signer must send a `kid` that exactly matches the corresponding keyring entry.
+The keyring is loaded at application startup, so reload or restart the receiver
+after changing it.
+
+For a planned rotation:
+
+1. Generate a new trusted-system keypair and assign it a new, unique key ID.
+2. Add the new public-key file path to `system-keyring`, keeping the old entry
+   temporarily, and deploy/reload the receiver.
+3. Configure the signer with the new private key and matching `kid`. Confirm
+   trusted-system requests succeed with the new key.
+4. Remove the old keyring entry and old private-key credential, then reload the
+   receiver and confirm requests signed with the old key are rejected.
+
+If a signing key is suspected compromised, do not use it to authorize its own
+replacement. An authorized deployment operator must replace the signer
+credential and receiver trust configuration through the protected deployment
+process. Remove the compromised key ID from the receiver trust configuration
+and reload it; requests signed with that key will then fail. Coordinate the
+cutover because requests can fail until the signer uses the replacement key
+and matching `kid`.
 
 ```python
 from flask import Flask
