@@ -22,10 +22,8 @@ from realerikrani.project.model import Project
 
 
 @pytest.fixture
-def client():
-    os.environ["CREDENTIALS_DIRECTORY"] = str(
-        Path(__file__).resolve().parents[2] / "test" / "demo_keys"
-    )
+def client(system_keyring_directory: Path):
+    os.environ["CREDENTIALS_DIRECTORY"] = str(system_keyring_directory)
     app = register_project_with_trusted_system_endpoints(Flask(__name__))
     app.testing = True
     return app.test_client()

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Project API
-  version: 2.0.*
+  version: 3.0.*
   description: Read the [documentation wiki](https://github.com/realerikrani/project/wiki).
 
 tags:
@@ -306,12 +306,11 @@ paths:
       summary: Read projects in a group
       description: >
         Available when the application is registered with
-        `register_project_with_trusted_system_endpoints`. Requires a bearer JWT
-        signed by the trusted system key and with issuer `system`.
+        `register_project_with_trusted_system_endpoints`.
       tags:
         - trusted-system
       security:
-        - bearerAuth: []
+        - trustedSystemBearerAuth: []
       parameters:
         - name: group_id
           in: query
@@ -384,12 +383,11 @@ paths:
       summary: Add a project to a group
       description: >
         Available when the application is registered with
-        `register_project_with_trusted_system_endpoints`. Requires a bearer JWT
-        signed by the trusted system key and with issuer `system`.
+        `register_project_with_trusted_system_endpoints`.
       tags:
         - trusted-system
       security:
-        - bearerAuth: []
+        - trustedSystemBearerAuth: []
       responses:
         "200":
           description: Project added to the group
@@ -408,12 +406,11 @@ paths:
       summary: Remove a project from a group
       description: >
         Available when the application is registered with
-        `register_project_with_trusted_system_endpoints`. Requires a bearer JWT
-        signed by the trusted system key and with issuer `system`.
+        `register_project_with_trusted_system_endpoints`.
       tags:
         - trusted-system
       security:
-        - bearerAuth: []
+        - trustedSystemBearerAuth: []
       responses:
         "200":
           description: Project removed from the group
@@ -436,9 +433,24 @@ components:
       scheme: bearer
       bearerFormat: JWT
       description: |
-        Use the
-        [generated bearer value](https://github.com/realerikrani/project/wiki/How%E2%80%90to%E2%80%90guide:-Generate-Private-Key-JWT)
-        for authorization.
+        Per-project management bearer. Sign an RS256 JWT with a project's
+        registered private key. The JWT header `kid` identifies the project
+        public-key record, and the issuer identifies the project UUID.
+        Generate it with the
+        [private-key JWT guide](https://github.com/realerikrani/project/wiki/How%E2%80%90to%E2%80%90guide:-Generate-Private-Key-JWT).
+    trustedSystemBearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Deployment-managed trusted-system bearer. Sign a short-lived RS256 JWT
+        with issuer `system`; its JWT header `kid` must exactly match an entry
+        in `$CREDENTIALS_DIRECTORY/system-keyring`. The receiver verifies the
+        signature with the PEM file mapped to that key ID.
+
+        This is separate from project-management bearer authentication. Emergency
+        trusted-system key replacement is performed through protected deployment
+        tooling; it must not be authorized by the compromised signer.
   schemas:
     Error:
       type: object

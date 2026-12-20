@@ -86,6 +86,7 @@ def system_auth():
         },
         key=private_key,
         algorithm="RS256",
+        headers={"kid": "demo-system"},
     )
     return {"Authorization": f"Bearer {token}"}
 
