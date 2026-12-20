@@ -1,483 +1,701 @@
 {
-  "openapi" : "3.0.3",
-  "info" : {
-    "description" : "Read the [documentation wiki](https://github.com/realerikrani/project/wiki).",
-    "title" : "Project API",
-    "version" : "1.0.*"
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Project API",
+    "version": "3.0.*",
+    "description": "Read the [documentation wiki](https://github.com/realerikrani/project/wiki)."
   },
-  "servers" : [ {
-    "description" : "Local development server",
-    "url" : "http://127.0.0.1:{port}",
-    "variables" : {
-      "port" : {
-        "default" : "5000",
-        "enum" : [ "3000", "5000", "8080" ]
+  "tags": [
+    {
+      "name": "projects",
+      "description": "Things people work on"
+    },
+    {
+      "name": "keys",
+      "description": "Public keys of projects"
+    },
+    {
+      "name": "trusted-system",
+      "description": "Endpoints for trusted system integrations"
+    }
+  ],
+  "servers": [
+    {
+      "url": "http://127.0.0.1:{port}",
+      "description": "Local development server",
+      "variables": {
+        "port": {
+          "default": "5000",
+          "enum": [
+            "3000",
+            "5000",
+            "8080"
+          ]
+        }
       }
     }
-  } ],
-  "tags" : [ {
-    "description" : "Things people work on",
-    "name" : "projects"
-  }, {
-    "description" : "Public keys of projects",
-    "name" : "keys"
-  } ],
-  "paths" : {
-    "/projects" : {
-      "delete" : {
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/_projects_get_200_response"
-                }
+  ],
+  "paths": {
+    "/projects": {
+      "post": {
+        "summary": "Create a new project with a public key",
+        "tags": [
+          "projects"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100,
+                    "example": "Demo project name"
+                  },
+                  "public_key": {
+                    "type": "string",
+                    "pattern": "^-----BEGIN PUBLIC KEY-----[\\\\s\\\\S]*-----END PUBLIC KEY-----$",
+                    "description": "The public key in PEM format.",
+                    "example": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEArjs/EcBLWLXMB9PiOgal\nZMvP05T2zq6aksf+hQrZoSsVOeuIdr8JC6fbBrQeXKzfxSU39TdgLG16I4dgyMpP\nhwPpyapbU79mqZ6Edxi9WrqspUaks8A9s/BPiTN31nTOoFKydRHO6NXXPmkLHRgG\n3GFcEYr0KRT+Aj7LGPDZeFSC4zX5vBl6nUo1J4B0YNdu0CSO0JoUfjZ6YOaZngK1\n0JmiwxAcuR7CaouyfmML2b2qRP0qRckL/afxRXsUx5bdiw6swbVIt4W0K4/7Hjw7\nX30ALE3m1pnkfTd5nC2szPWZaAWVv+XRzHgwjtzdXQVw/sx3sHvjs7SuEd+uS/7C\nQxtMxEeS4EI2+d+w6jKRk1Cbv5abFp+gzngMzbmdOr3aIibT6QkqUgsz/9X0gQ7b\n92Gl7hPDgyGgZYoi3kJRuQsKCyEfJipe1g4QBMv+iYkR67l1geTjDPrnGQz5GSC+\nojcsFXecJtBFgU3Mw4LtvP7ZEwhn+DjMpQZ7RjenNxAep86CcyT/TdT1mRH1nCZo\n2IoCD9xcM0sgtWtxJeicxJ7qRjUvTrmTlSd2+kef0Ycb2kCwTB7iCrgIEhYdt2CF\nHfNBHMMVduJf/RTV0cPXf041cLyHYEzpZnrQ4FWcXLoBWjzGmiaT+TggiyEkro0j\nHR57xlAN43ucGD3PtjwJaOcCAwEAAQ==\n-----END PUBLIC KEY-----\n"
+                  }
+                },
+                "required": [
+                  "name",
+                  "public_key"
+                ]
               }
-            },
-            "description" : "Project deleted successfully"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Unauthorized"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Project not found"
+            }
           }
         },
-        "security" : [ {
-          "bearerAuth" : [ ]
-        } ],
-        "summary" : "Delete a project",
-        "tags" : [ "projects" ]
-      },
-      "get" : {
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/_projects_get_200_response"
+        "responses": {
+          "201": {
+            "description": "Project created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kid": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The registered id of the public key",
+                      "example": "721a0653-413a-4f88-9700-a12f1dea355f"
+                    },
+                    "project": {
+                      "$ref": "#/components/schemas/Project"
+                    }
+                  }
                 }
-              }
-            },
-            "description" : "Project retrieved successfully"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Unauthorized"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Project not found"
-          }
-        },
-        "security" : [ {
-          "bearerAuth" : [ ]
-        } ],
-        "summary" : "Read a project",
-        "tags" : [ "projects" ]
-      },
-      "post" : {
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/_projects_post_request"
               }
             }
           },
-          "required" : true
-        },
-        "responses" : {
-          "201" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/_projects_post_201_response"
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
                 }
-              }
-            },
-            "description" : "Project created successfully"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Bad request"
-          },
-          "409" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "The public key is already registered"
-          }
-        },
-        "summary" : "Create a new project with a public key",
-        "tags" : [ "projects" ]
-      }
-    },
-    "/keys" : {
-      "get" : {
-        "parameters" : [ {
-          "description" : "The amount of keys to fetch at a time.\nEither page size or page token must be provided.\n",
-          "explode" : true,
-          "in" : "query",
-          "name" : "page_size",
-          "required" : false,
-          "schema" : {
-            "type" : "integer"
-          },
-          "style" : "form"
-        }, {
-          "description" : "The encoded info for loading next page of keys.\nEither page size or page token must be provided.\n",
-          "explode" : true,
-          "in" : "query",
-          "name" : "page_token",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          },
-          "style" : "form"
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/_keys_get_200_response"
-                }
-              }
-            },
-            "description" : "Keys retrieved successfully"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Unauthorized"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Bad request"
-          }
-        },
-        "security" : [ {
-          "bearerAuth" : [ ]
-        } ],
-        "summary" : "Read keys of the project",
-        "tags" : [ "keys" ]
-      },
-      "post" : {
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/_keys_post_request"
               }
             }
           },
-          "required" : true
-        },
-        "responses" : {
-          "201" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/_keys_post_201_response"
+          "409": {
+            "description": "The public key is already registered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
                 }
               }
-            },
-            "description" : "Key created successfully"
-          },
-          "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Bad request"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Unauthorized"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Project not found"
-          },
-          "409" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Key already exists"
+            }
           }
-        },
-        "security" : [ {
-          "bearerAuth" : [ ]
-        } ],
-        "summary" : "Create a new key for a project",
-        "tags" : [ "keys" ]
+        }
+      },
+      "get": {
+        "summary": "Read a project",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "project": {
+                      "$ref": "#/components/schemas/Project"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a project",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "project": {
+                      "$ref": "#/components/schemas/Project"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          }
+        }
       }
     },
-    "/keys/{id}" : {
-      "delete" : {
-        "parameters" : [ {
-          "explode" : false,
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "format" : "uuid",
-            "type" : "string"
-          },
-          "style" : "simple"
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/_keys_post_201_response"
-                }
+    "/keys": {
+      "post": {
+        "summary": "Create a new key for a project",
+        "tags": [
+          "keys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "public_key": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "public_key"
+                ]
               }
-            },
-            "description" : "Key deleted successfully"
-          },
-          "401" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Unauthorized"
-          },
-          "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ErrorGroup"
-                }
-              }
-            },
-            "description" : "Public key not found"
+            }
           }
         },
-        "security" : [ {
-          "bearerAuth" : [ ]
-        } ],
-        "summary" : "Delete a key",
-        "tags" : [ "keys" ]
+        "responses": {
+          "201": {
+            "description": "Key created successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kid": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Project not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Key already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Read keys of the project",
+        "tags": [
+          "keys"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page_size",
+            "description": "The amount of keys to fetch at a time.\nEither page size or page token must be provided.\n",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_token",
+            "description": "The encoded info for loading next page of keys.\nEither page size or page token must be provided.\n",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Keys retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "created_at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "The timestamp when the key was created"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "The unique identifier for the key"
+                          },
+                          "pem": {
+                            "type": "string",
+                            "description": "The public key in PEM format"
+                          },
+                          "project_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "The unique identifier for the project associated with the key"
+                          }
+                        }
+                      }
+                    },
+                    "next_page_token": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "A token for the next page of results; null if no next page exists"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/keys/{id}": {
+      "delete": {
+        "summary": "Delete a key",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "tags": [
+          "keys"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Key deleted successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kid": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Public key not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/projects": {
+      "get": {
+        "summary": "Read projects in a group",
+        "description": "Available when the application is registered with `register_project_with_trusted_system_endpoints`.\n",
+        "tags": [
+          "trusted-system"
+        ],
+        "security": [
+          {
+            "trustedSystemBearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "group_id",
+            "in": "query",
+            "required": true,
+            "description": "The UUID of the group whose projects to read.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "description": "Number of projects to return. Provide either `page_size` or `page_token` to start or continue pagination.\n",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "description": "Opaque token returned as `next_page_token` by the previous page. Provide either `page_size` or `page_token` to start or continue pagination.\n",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Projects retrieved successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "projects": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Project"
+                      }
+                    },
+                    "next_page_token": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Token for the next page, or null when no more results exist."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Pagination parameters are missing or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or unauthorized bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/system/projects/{project_id}/groups/{group_id}": {
+      "parameters": [
+        {
+          "name": "project_id",
+          "in": "path",
+          "required": true,
+          "description": "The UUID of the project.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "group_id",
+          "in": "path",
+          "required": true,
+          "description": "The UUID of the group.",
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Add a project to a group",
+        "description": "Available when the application is registered with `register_project_with_trusted_system_endpoints`.\n",
+        "tags": [
+          "trusted-system"
+        ],
+        "security": [
+          {
+            "trustedSystemBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project added to the group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "example": {}
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or unauthorized bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a project from a group",
+        "description": "Available when the application is registered with `register_project_with_trusted_system_endpoints`.\n",
+        "tags": [
+          "trusted-system"
+        ],
+        "security": [
+          {
+            "trustedSystemBearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Project removed from the group",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "example": {}
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, or unauthorized bearer token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorGroup"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },
-  "components" : {
-    "schemas" : {
-      "Error" : {
-        "properties" : {
-          "message" : {
-            "type" : "string"
-          },
-          "code" : {
-            "type" : "string"
-          }
-        },
-        "type" : "object"
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Per-project management bearer. Sign an RS256 JWT with a project's\nregistered private key. The JWT header `kid` identifies the project\npublic-key record, and the issuer identifies the project UUID.\nGenerate it with the\n[private-key JWT guide](https://github.com/realerikrani/project/wiki/How%E2%80%90to%E2%80%90guide:-Generate-Private-Key-JWT).\n"
       },
-      "ErrorGroup" : {
-        "properties" : {
-          "status" : {
-            "type" : "string"
-          },
-          "errors" : {
-            "items" : {
-              "$ref" : "#/components/schemas/Error"
-            },
-            "type" : "array"
-          }
-        },
-        "type" : "object"
-      },
-      "Project" : {
-        "properties" : {
-          "id" : {
-            "example" : "18c64064-b83e-45b6-ba68-ef681d06bb09",
-            "format" : "uuid",
-            "type" : "string"
-          },
-          "name" : {
-            "example" : "Demo project name",
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
-      "_projects_get_200_response" : {
-        "properties" : {
-          "project" : {
-            "$ref" : "#/components/schemas/Project"
-          }
-        },
-        "type" : "object"
-      },
-      "_projects_post_request" : {
-        "properties" : {
-          "name" : {
-            "example" : "Demo project name",
-            "maxLength" : 100,
-            "minLength" : 1,
-            "type" : "string"
-          },
-          "public_key" : {
-            "description" : "The public key in PEM format.",
-            "example" : "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEArjs/EcBLWLXMB9PiOgal\nZMvP05T2zq6aksf+hQrZoSsVOeuIdr8JC6fbBrQeXKzfxSU39TdgLG16I4dgyMpP\nhwPpyapbU79mqZ6Edxi9WrqspUaks8A9s/BPiTN31nTOoFKydRHO6NXXPmkLHRgG\n3GFcEYr0KRT+Aj7LGPDZeFSC4zX5vBl6nUo1J4B0YNdu0CSO0JoUfjZ6YOaZngK1\n0JmiwxAcuR7CaouyfmML2b2qRP0qRckL/afxRXsUx5bdiw6swbVIt4W0K4/7Hjw7\nX30ALE3m1pnkfTd5nC2szPWZaAWVv+XRzHgwjtzdXQVw/sx3sHvjs7SuEd+uS/7C\nQxtMxEeS4EI2+d+w6jKRk1Cbv5abFp+gzngMzbmdOr3aIibT6QkqUgsz/9X0gQ7b\n92Gl7hPDgyGgZYoi3kJRuQsKCyEfJipe1g4QBMv+iYkR67l1geTjDPrnGQz5GSC+\nojcsFXecJtBFgU3Mw4LtvP7ZEwhn+DjMpQZ7RjenNxAep86CcyT/TdT1mRH1nCZo\n2IoCD9xcM0sgtWtxJeicxJ7qRjUvTrmTlSd2+kef0Ycb2kCwTB7iCrgIEhYdt2CF\nHfNBHMMVduJf/RTV0cPXf041cLyHYEzpZnrQ4FWcXLoBWjzGmiaT+TggiyEkro0j\nHR57xlAN43ucGD3PtjwJaOcCAwEAAQ==\n-----END PUBLIC KEY-----\n",
-            "pattern" : "^-----BEGIN PUBLIC KEY-----[\\\\s\\\\S]*-----END PUBLIC KEY-----$",
-            "type" : "string"
-          }
-        },
-        "required" : [ "name", "public_key" ],
-        "type" : "object"
-      },
-      "_projects_post_201_response" : {
-        "properties" : {
-          "kid" : {
-            "description" : "The registered id of the public key",
-            "example" : "721a0653-413a-4f88-9700-a12f1dea355f",
-            "format" : "uuid",
-            "type" : "string"
-          },
-          "project" : {
-            "$ref" : "#/components/schemas/Project"
-          }
-        },
-        "type" : "object"
-      },
-      "_keys_get_200_response_keys_inner" : {
-        "properties" : {
-          "created_at" : {
-            "description" : "The timestamp when the key was created",
-            "format" : "date-time",
-            "type" : "string"
-          },
-          "id" : {
-            "description" : "The unique identifier for the key",
-            "format" : "uuid",
-            "type" : "string"
-          },
-          "pem" : {
-            "description" : "The public key in PEM format",
-            "type" : "string"
-          },
-          "project_id" : {
-            "description" : "The unique identifier for the project associated with the key",
-            "format" : "uuid",
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
-      "_keys_get_200_response" : {
-        "properties" : {
-          "keys" : {
-            "items" : {
-              "$ref" : "#/components/schemas/_keys_get_200_response_keys_inner"
-            },
-            "type" : "array"
-          },
-          "next_page_token" : {
-            "description" : "A token for the next page of results; null if no next page exists",
-            "nullable" : true,
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
-      "_keys_post_request" : {
-        "properties" : {
-          "public_key" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "public_key" ],
-        "type" : "object"
-      },
-      "_keys_post_201_response" : {
-        "properties" : {
-          "kid" : {
-            "type" : "string"
-          }
-        },
-        "type" : "object"
+      "trustedSystemBearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Deployment-managed trusted-system bearer. Sign a short-lived RS256 JWT\nwith issuer `system`; its JWT header `kid` must exactly match an entry\nin `$CREDENTIALS_DIRECTORY/system-keyring`. The receiver verifies the\nsignature with the PEM file mapped to that key ID.\n\nThis is separate from project-management bearer authentication. Emergency\ntrusted-system key replacement is performed through protected deployment\ntooling; it must not be authorized by the compromised signer.\n"
       }
     },
-    "securitySchemes" : {
-      "bearerAuth" : {
-        "bearerFormat" : "JWT",
-        "description" : "Use the\n[generated bearer value](https://github.com/realerikrani/project/wiki/How%E2%80%90to%E2%80%90guide:-Generate-Private-Key-JWT)\nfor authorization.\n",
-        "scheme" : "bearer",
-        "type" : "http"
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "ErrorGroup": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Project": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "18c64064-b83e-45b6-ba68-ef681d06bb09"
+          },
+          "name": {
+            "type": "string",
+            "example": "Demo project name"
+          },
+          "created_at_us": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Project creation time as microseconds since the Unix epoch."
+          }
+        }
       }
     }
   }
